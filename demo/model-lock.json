@@ -1,0 +1,19 @@
+{
+  "model": "cnn",
+  "name": "Small CNN",
+  "weights": "model.pt",
+  "sha256": "52ad3561c6c4aaa8f79b595e1034e15eba6b5ff40a602cff8ad6b3edf9596135",
+  "selected_epoch": 50,
+  "validation_macro_f1": 0.9894991312230867,
+  "validation_loss": 0.02752731926739216,
+  "labels": [
+    "No tumour",
+    "Tumour"
+  ],
+  "input_size": 64,
+  "preprocessing": "grayscale, aspect-preserving padding, divide by 255",
+  "dataset_md5": "800d8c2699c1538b2cf9c3e787a49852",
+  "dataset": "https://doi.org/10.5281/zenodo.17524350",
+  "seed": 42,
+  "torch_version": "2.15.0+cpu"
+}

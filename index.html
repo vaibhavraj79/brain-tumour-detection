@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f8f6">
+  <title>Brain Tumour Detection System</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="assets/upload.js" defer></script>
+  <script src="assets/dashboard.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="brand" href="#overview"><span class="brand-icon" aria-hidden="true">✚</span> MRI Lab</a>
+      <nav aria-label="Project sections">
+        <a href="#upload">Try a slice</a>
+        <a href="#dataset">Dataset</a>
+        <a href="#training">Training</a>
+        <a href="#results">Results</a>
+        <a href="#model-lock">Model lock</a>
+      </nav>
+      <span class="edition">Academic demo</span>
+    </div>
+  </header>
+
+  <main class="shell" id="overview">
+    <p class="load-error" id="load-error" role="alert" hidden></p>
+    <noscript><p class="load-error">Enable JavaScript to view the experiment report.</p></noscript>
+    <div id="dashboard" hidden>
+      <section class="hero" aria-labelledby="project-title">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="signal"></span> MRI CLASSIFICATION PROJECT</p>
+          <h1 id="project-title">Brain Tumour<br>Detection System</h1>
+          <p>From MRI preprocessing to held-out testing. Compare how different machine learning models classify brain MRI slices.</p>
+          <a class="button primary" href="#upload">Try an MRI slice <span aria-hidden="true">↓</span></a>
+        </div>
+        <figure class="hero-image">
+          <div class="scan-window">
+            <img id="hero-scan" alt="Example brain MRI slice from the held-out test set">
+            <span class="scan-corner top-left" aria-hidden="true"></span><span class="scan-corner top-right" aria-hidden="true"></span>
+            <span class="scan-corner bottom-left" aria-hidden="true"></span><span class="scan-corner bottom-right" aria-hidden="true"></span>
+          </div>
+          <figcaption><span>BRISC 2025 / T1-WEIGHTED</span><span id="hero-view"></span></figcaption>
+        </figure>
+      </section>
+
+      <div class="summary" aria-label="Experiment summary">
+        <div><span>Dataset slices</span><strong id="summary-slices"></strong><small>BRISC 2025 classification set</small></div>
+        <div><span>Locked model</span><strong id="summary-model"></strong><small id="summary-epoch"></small></div>
+        <div><span>Test accuracy</span><strong id="summary-accuracy"></strong><small id="summary-test"></small></div>
+        <div><span>Test macro F1</span><strong id="summary-f1"></strong><small>Equal weight per class</small></div>
+      </div>
+
+      <section class="section" id="upload">
+        <header class="section-heading"><h2>Try an MRI slice</h2><p>Choose a single T1-weighted brain MRI image for a “Tumour” or “No tumour” demo prediction. The image stays in your browser.</p></header>
+        <div class="card upload-panel">
+          <form id="upload-form">
+            <label class="file-label" for="mri-file">MRI image</label>
+            <input id="mri-file" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" aria-describedby="upload-formats" required>
+            <p class="note" id="upload-formats">JPG, PNG, or WebP, up to 15 MB. Use an exported slice image.</p>
+            <button class="button upload-button" type="submit" id="predict-button">Run demo prediction</button>
+            <p id="upload-status" class="note" role="status"></p>
+          </form>
+          <div class="upload-output">
+            <p class="note" id="upload-caution">For academic demonstration only. This model has no clinical validation. Ask a radiologist or your clinician to interpret your MRI.</p>
+            <div class="upload-result" id="upload-result" hidden>
+              <figure><canvas id="upload-preview" width="64" height="64" role="img" aria-label="Processed MRI slice"></canvas><figcaption>Model input</figcaption></figure>
+              <dl>
+                <dt>Model prediction</dt><dd id="upload-prediction"></dd>
+                <dt>Model scores</dt><dd id="upload-scores"></dd>
+              </dl>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="dataset">
+        <header class="section-heading"><h2>Dataset &amp; preprocessing</h2><p>BRISC 2025 provides labelled T1-weighted MRI slices. For this binary task, glioma, meningioma, and pituitary tumour are grouped as “Tumour.”</p></header>
+        <div class="columns">
+          <article class="card">
+            <h3>Data splits</h3>
+            <div id="split-bars" class="split-bars"></div>
+            <p class="note" id="split-note"></p>
+            <a class="text-link" href="https://doi.org/10.5281/zenodo.17524350">BRISC 2025 by Fateh et al. · CC BY 4.0 ↗</a>
+          </article>
+          <article class="card">
+            <h3>Model input</h3>
+            <ol class="steps">
+              <li><div><strong>Convert to grayscale</strong><small>Use one intensity channel per slice.</small></div></li>
+              <li><div><strong>Resize and pad</strong><small>Fit the slice inside <span id="input-size"></span> pixels while preserving its aspect ratio.</small></div></li>
+              <li><div><strong>Scale intensities</strong><small>Divide pixel values by 255 to produce inputs in [0, 1].</small></div></li>
+              <li><div><strong>Augment training images</strong><small>Randomly flip training slices horizontally. Use the original orientation for validation and testing.</small></div></li>
+            </ol>
+          </article>
+        </div>
+      </section>
+
+      <section class="section" id="training">
+        <header class="section-heading"><h2>Training &amp; validation</h2><p>All models learn from the same training split. Validation macro F1 selects each neural checkpoint and the overall model. Validation loss breaks ties. The curve shows models trained in epochs.</p></header>
+        <div class="columns training-grid">
+          <article class="card">
+            <div class="card-heading"><h3>Accuracy by epoch</h3><label class="sr-only" for="training-model">Training model</label><select id="training-model"></select></div>
+            <div class="legend"><span><i></i>Training</span><span><i></i>Validation</span></div>
+            <canvas id="curve" role="img"></canvas>
+            <details><summary>View epoch values</summary><div class="table-wrap" id="epoch-table"></div></details>
+          </article>
+          <article class="card architecture">
+            <h3>Model details</h3>
+            <dl>
+              <div><dt>Input</dt><dd>1 × 64 × 64 grayscale tensor</dd></div>
+              <div><dt>Feature extraction</dt><dd>Three 3 × 3 convolutions with 8, 16, and 32 channels. ReLU and max pooling follow each one.</dd></div>
+              <div><dt>Classifier</dt><dd>Flattened features feed a 32-unit layer, ReLU, dropout, and a two-class output.</dd></div>
+              <div><dt>Baseline</dt><dd>Logistic regression maps flattened pixels directly to two class scores.</dd></div>
+              <div><dt>Other models (new runs)</dt><dd>MLP with one 64-unit hidden layer. RBF SVM and 5-nearest neighbours on 64 PCA components. Random forest of 100 trees on pixels.</dd></div>
+            </dl>
+          </article>
+        </div>
+      </section>
+
+      <section class="section" id="results">
+        <header class="section-heading"><h2>Test results &amp; model comparison</h2><p>Each selected checkpoint is evaluated on the same held-out test split. The lock is set before any model is tested.</p></header>
+        <article class="card comparison">
+          <h3>Performance by model</h3>
+          <div class="table-wrap" id="comparison-table"></div>
+          <p class="note" id="comparison-note" hidden></p>
+          <p class="note">Precision and recall use “Tumour” as the positive class. Macro F1 averages the F1 scores for both classes.</p>
+        </article>
+        <div class="columns results-grid">
+          <article class="card">
+            <div class="card-heading"><h3>Confusion matrix</h3><label class="sr-only" for="matrix-model">Confusion matrix model</label><select id="matrix-model"></select></div>
+            <p class="note">Rows are dataset labels. Columns are model predictions.</p>
+            <div id="matrix" class="table-wrap"></div>
+          </article>
+          <article class="card">
+            <div class="card-heading"><h3>Explore test slices</h3><label class="sr-only" for="sample-select">Test slice</label><select id="sample-select"></select></div>
+            <p class="note">Examples include correct and incorrect predictions from the locked model.</p>
+            <div class="sample-images">
+              <figure><img id="sample-original" alt="Original MRI slice"><figcaption id="original-caption"></figcaption></figure>
+              <figure><img id="sample-processed" alt="Grayscale MRI slice after resizing and padding"><figcaption id="processed-caption"></figcaption></figure>
+            </div>
+            <dl class="sample-facts" id="sample-facts" aria-live="polite"></dl>
+          </article>
+        </div>
+      </section>
+
+      <section class="section" id="model-lock">
+        <article class="lock-panel">
+          <div><p class="eyebrow"><span class="signal"></span> FROZEN CHECKPOINT</p><h2 id="lock-title"></h2><p id="lock-description"></p>
+            <div class="lock-actions"><a id="weights-download" class="button primary" download>Download weights</a><a id="manifest-download" class="button secondary" download>Download manifest</a></div>
+          </div>
+          <div class="checksum"><span>WEIGHTS SHA-256</span><code id="lock-hash"></code></div>
+        </article>
+      </section>
+    </div>
+  </main>
+  <footer class="shell footer"><span>Brain Tumour Detection System</span><span>Academic demonstration only. Slice-level results, with patient-level separation unverified.</span></footer>
+</body>
+</html>
